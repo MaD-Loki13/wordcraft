@@ -375,6 +375,10 @@ impl WordApp {
             self.session.set_editing_language(editing.as_deref());
             self.applied_editing = Some((lang, editing));
         }
+        // DoeringCraft: the host page's own Save button (`wordcraft:save-request`) saves as File › Save does.
+        if self.services.save_request.as_ref().is_some_and(|flag| flag.swap(false, std::sync::atomic::Ordering::Relaxed)) && self.has_document() {
+            let _ = self.run("file.save", json!({}));
+        }
         self.settle_saves();
         let native = self.windows.native();
         if native {

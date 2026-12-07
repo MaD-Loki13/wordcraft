@@ -42,8 +42,8 @@ pub(crate) fn show(ui: &mut Ui, _cx: &mut BodyCx<'_>, app: &mut WordApp) {
         Title::new(format!("{} — {state}", craft::i18n::file_name(&app.title_stem(), super::interface_direction())))
             .action(tl!("Rename Document").to_string())
     } else {
-        // No document open (#1129): the app's name alone.
-        Title::new("WordCraft")
+        // No document open (#1129): the app's name alone. DoeringCraft: its own name.
+        Title::new("DoeringCraft Text")
     };
     // The controls at the end give way in a narrow window (#5886): the step that fits the room the leading controls
     // left in the last pass.
@@ -276,7 +276,8 @@ const DISCORD_ICON: CustomVariant = CustomVariant::new::<IconButtonStyleKey>("wo
 /// search shows its magnifier alone as well.
 fn trailing(app: &mut WordApp, ui: &mut Ui, step: usize) -> Option<egui::Rect> {
     let mut rects = vec![super::search::show(app, ui, step >= 2)];
-    if app.ui.show_discord {
+    // DoeringCraft: no community button (`crate::COMMUNITY`).
+    if crate::COMMUNITY && app.ui.show_discord {
         let tip = TooltipSpec::new(tl!("Join the ArtCraft community on Discord").to_string());
         let clicked = if step >= 1 {
             let out = IconButton::new(IconId::new("discordPill"))
@@ -297,15 +298,18 @@ fn trailing(app: &mut WordApp, ui: &mut Ui, step: usize) -> Option<egui::Rect> {
             let _ = app.run("ui.discord", json!({}));
         }
     }
-    let initials: String = app.session.user_initials().chars().take(2).collect();
-    let out = Avatar::new(app.session.author.clone())
-        .initials(initials)
-        .pressable(true)
-        .tooltip(TooltipSpec::new(format!("{} — {}", app.session.author, tl!("set your name in File › Options"))))
-        .show(ui);
-    if out.clicked {
-        let _ = app.run("ui.backstage", json!({"value": true, "page": "options", "pane": "general"}));
+    // DoeringCraft: hosted by a page (the Doering Dashboard), that page shows who is signed in: no account button.
+    if !app.services.embedded {
+        let initials: String = app.session.user_initials().chars().take(2).collect();
+        let out = Avatar::new(app.session.author.clone())
+            .initials(initials)
+            .pressable(true)
+            .tooltip(TooltipSpec::new(format!("{} — {}", app.session.author, tl!("set your name in File › Options"))))
+            .show(ui);
+        if out.clicked {
+            let _ = app.run("ui.backstage", json!({"value": true, "page": "options", "pane": "general"}));
+        }
+        rects.push(out.response.rect);
     }
-    rects.push(out.response.rect);
     super::union(rects)
 }

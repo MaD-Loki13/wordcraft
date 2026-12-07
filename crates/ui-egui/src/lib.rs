@@ -116,6 +116,10 @@ pub(crate) use app::works_without_document;
 // PLAN: assumed shell-w13 leaves `HostSaveFn` and `Inbox` out of `services` (sh.A14 removes `host_save` and `inbox`).
 pub use app::fonts::ui_fonts;
 pub use services::Services;
+
+/// DoeringCraft: this build shows no community links (Discord) and no update check; it is a modified version
+/// of WordCraft and carries none of the ArtCraft marks.
+pub(crate) const COMMUNITY: bool = false;
 pub use state::{AutoSaveBlock, keeps_everything};
 
 /// A status-bar message and when it stops showing.

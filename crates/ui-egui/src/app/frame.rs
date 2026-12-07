@@ -45,6 +45,14 @@ impl WordApp {
         Some(StatusMessage::new(s.text.clone()).tone(s.tone))
     }
 
+    /// DoeringCraft: the host page's name (`?name=`) for the first untitled document, the one it asked for. A
+    /// document made later with File › New is `Document2` and so on, as usual.
+    pub(crate) fn host_untitled_name(&self) -> Option<String> {
+        let name = self.services.untitled_name.as_ref()?;
+        let first = self.session.path.is_none() && self.session.file_name.is_none() && self.session.resolved_filenames().0 == "Document1";
+        first.then(|| name.clone())
+    }
+
     /// Document title for the title bar (and the suggested file name). An untitled document is
     /// named in the interface language, as `Document1` is in English.
     pub fn title_stem(&self) -> String {
@@ -52,9 +60,10 @@ impl WordApp {
             Some(p) => p.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| tl!("Document1").into()),
             None => match &self.session.file_name {
                 Some(name) => name.clone(),
-                None if self.session.doc.core.title.is_empty() => {
-                    documents::untitled_title(&self.session.resolved_filenames().0).unwrap_or_else(|| tl!("Document1").into())
-                }
+                None if self.session.doc.core.title.is_empty() => match self.host_untitled_name() {
+                    Some(name) => name,
+                    None => documents::untitled_title(&self.session.resolved_filenames().0).unwrap_or_else(|| tl!("Document1").into()),
+                },
                 None => self.session.doc.core.title.clone(),
             },
         };

@@ -674,7 +674,9 @@ impl WordApp {
         let ext = self.session.path.as_ref().and_then(|p| p.extension()).map(|e| e.to_string_lossy().to_string());
         let unnamed = self.session.path.is_none() && self.session.file_name.is_none() && self.session.doc.core.title.trim().is_empty();
         let first = || self.session.doc.body.iter().filter_map(|b| b.as_para()).map(|p| p.plain_text()).find_map(|t| suggested_stem(&t));
-        let stem = unnamed.then(first).flatten().unwrap_or_else(|| self.title_stem());
+        // DoeringCraft: a new document the host page named (`?name=`) is saved under that name, not its first words.
+        let hosted = if unnamed { self.host_untitled_name() } else { None };
+        let stem = hosted.or_else(|| unnamed.then(first).flatten()).unwrap_or_else(|| self.title_stem());
         let markdown = !self.browser_saves() && self.session.path.as_deref().is_some_and(wordcraft_engine::cmd::md_source::is_markdown_file);
         match ext {
             Some(e) if markdown || wordcraft_engine::io::is_word_package(&e) => format!("{stem}.{e}"),

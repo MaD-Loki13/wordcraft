@@ -55,6 +55,53 @@ const MAX_OPEN_BYTES: u64 = 512 << 20;
 /// The longest user name taken from `?author=`.
 const MAX_AUTHOR_CHARS: usize = 200;
 
+/// DoeringCraft: the longest document name taken from `?name=`.
+const MAX_NAME_CHARS: usize = 200;
+
+/// DoeringCraft: the document formats whose extension `?name=` may carry; the name is shown without it.
+const NAME_EXTENSIONS: [&str; 7] = ["docx", "docm", "dotx", "dotm", "doc", "odt", "rtf"];
+
+/// DoeringCraft: `?name=` as the title of a new, untitled document: without a document extension, path
+/// separators and control characters, at most [`MAX_NAME_CHARS`] characters. `None` when nothing is left.
+pub fn untitled_stem(name: &str) -> Option<String> {
+    let name = name.trim();
+    let stem = match name.rsplit_once('.') {
+        Some((stem, ext)) if NAME_EXTENSIONS.iter().any(|known| ext.eq_ignore_ascii_case(known)) => stem,
+        _ => name,
+    };
+    let stem: String = stem
+        .chars()
+        .filter(|c| !c.is_control() && !matches!(*c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'))
+        .take(MAX_NAME_CHARS)
+        .collect();
+    let stem = stem.trim();
+    (!stem.is_empty()).then(|| stem.to_string())
+}
+
+/// DoeringCraft: `{ type: "wordcraft:save-request" }` from the same-origin page that frames the app asks it to
+/// save the active document, as its own Save command does; the file then goes back as `wordcraft:save`. Only the
+/// framing page on this origin is heard, the same rule as the bridge's. The flag is read once per frame.
+pub fn listen_save_request(flag: Arc<std::sync::atomic::AtomicBool>, ctx: egui::Context) {
+    use wasm_bindgen::JsCast as _;
+    let Some(window) = web_sys::window() else { return };
+    let Ok(origin) = window.location().origin() else { return };
+    let Some(parent) = window.parent().ok().flatten() else { return };
+    let on_message = wasm_bindgen::closure::Closure::<dyn FnMut(web_sys::MessageEvent)>::new(move |event: web_sys::MessageEvent| {
+        if event.origin() != origin || !event.source().is_some_and(|source| js_sys::Object::is(&source, &parent)) {
+            return;
+        }
+        let kind = js_sys::Reflect::get(&event.data(), &wasm_bindgen::JsValue::from_str("type")).ok().and_then(|value| value.as_string());
+        if kind.as_deref() == Some("wordcraft:save-request") {
+            flag.store(true, std::sync::atomic::Ordering::Relaxed);
+            ctx.request_repaint();
+        }
+    });
+    if window.add_event_listener_with_callback("message", on_message.as_ref().unchecked_ref()).is_ok() {
+        // The listener lives as long as the page.
+        on_message.forget();
+    }
+}
+
 thread_local! {
     /// The page's bridge, for [`HostedFiles`]: `Files` is `Send + Sync` but the page host is not. The browser
     /// runs everything on one thread, so a save, called in the pass of the user's gesture, reaches it here.

@@ -246,6 +246,12 @@ impl Lang {
         if pref == "pseudo" {
             return Lang::PSEUDO;
         }
+        // DoeringCraft: the web build runs inside the Doering Dashboard, which is German only.
+        if cfg!(target_arch = "wasm32")
+            && let Some(german) = Lang::from_code("de")
+        {
+            return german;
+        }
         Lang::from_code(pref).unwrap_or_else(system_lang)
     }
 

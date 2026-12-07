@@ -122,6 +122,13 @@ pub fn start() {
                     let mut services = services(&host, ctx.clone(), dirty, messages.clone(), intake);
                     if let Some(bridge) = &app_bridge {
                         bridge.connect(&mut services, sender.clone());
+                        // DoeringCraft: the Doering Dashboard frames the app. It owns saving and the sign-in, names a
+                        // new document (`?name=`) and has its own Save button (`wordcraft:save-request`).
+                        services.embedded = true;
+                        services.untitled_name = query_param("name").and_then(|name| crate::host::untitled_stem(&name));
+                        let save_request = Arc::new(std::sync::atomic::AtomicBool::new(false));
+                        crate::host::listen_save_request(save_request.clone(), ctx.clone());
+                        services.save_request = Some(save_request);
                     }
                     let requests = crate::api::install(ctx.clone());
                     let mut app =
@@ -134,8 +141,16 @@ pub fn start() {
                         let doc = app.session.blank_document();
                         app.session.set_document(doc);
                     }
+                    // DoeringCraft: `?theme=hell|dunkel` (or light|dark) sets the interface theme to the host page's.
+                    match query_param("theme").as_deref() {
+                        Some("dunkel" | "dark") => app.ui.theme = wordcraft_ui_egui::theme::Appearance::Dark,
+                        Some("hell" | "light") => app.ui.theme = wordcraft_ui_egui::theme::Appearance::Light,
+                        _ => {}
+                    }
                     // No document to show: start on File › Home, as the desktop app does (#766).
-                    if !sample {
+                    // DoeringCraft: not when a page hosts the app. It sends the document to edit, or none for a
+                    // new one, which is then the blank document already here.
+                    if !sample && app_bridge.is_none() {
                         app.start_screen();
                     }
                     // The host's name for the user signs this visit's work, but isn't stored as the
@@ -162,7 +177,9 @@ pub fn start() {
         if let Some(el) = document.get_element_by_id(LOADING_ID) {
             match result {
                 Ok(()) => el.remove(),
-                Err(e) => el.set_inner_html(&format!("<p>WordCraft failed to start: {e:?}</p><p>A browser with WebGPU or WebGL2 is required.</p>")),
+                Err(e) => el.set_inner_html(&format!(
+                    "<p>DoeringCraft Text konnte nicht starten: {e:?}</p><p>Der Browser muss WebGPU oder WebGL2 unterstützen.</p>"
+                )),
             }
         }
     });

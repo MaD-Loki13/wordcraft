@@ -28,4 +28,13 @@ pub struct Services {
     pub templates_dir: Option<std::path::PathBuf>,
     /// Files the system asked the app to open, and files dropped on a window, read once per frame.
     pub intake: Option<craft::platform::open::FileIntake>,
+    /// DoeringCraft: a page hosts the app (`?host=parent`, the Doering Dashboard). That page owns saving, handing
+    /// the file out and the sign-in, so the window leaves out Share, the account, and the Developer and Citations
+    /// tabs.
+    pub embedded: bool,
+    /// DoeringCraft: the host page's name for a new, untitled document (`?name=`, without its extension), shown
+    /// instead of `Document1` and used as the name Save hands back.
+    pub untitled_name: Option<String>,
+    /// DoeringCraft: set when the host page asks to save (`wordcraft:save-request`); read once per frame.
+    pub save_request: Option<std::sync::Arc<std::sync::atomic::AtomicBool>>,
 }

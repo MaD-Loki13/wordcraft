@@ -120,7 +120,14 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) -> RibbonOutput<String> {
     // Format) may be stored while the selection moved away, and a tab may have been hidden.
     let user_tabs = app.session.ribbon.tabs().into_owned();
     let mut names: Vec<(String, bool)> = vec![("File".to_string(), false)];
-    names.extend(user_tabs.iter().filter(|e| !e.hidden).map(|e| (e.name.clone(), e.custom)));
+    // DoeringCraft: hosted by a page (the Doering Dashboard), the Developer and Citations (Zotero) tabs are left out.
+    let embedded = app.services.embedded;
+    names.extend(
+        user_tabs
+            .iter()
+            .filter(|e| !e.hidden && !(embedded && !e.custom && matches!(e.name.as_str(), "Developer" | "Citations")))
+            .map(|e| (e.name.clone(), e.custom)),
+    );
     for ct in contextual_tabs(&app.session) {
         if ct == "Outlining" {
             names.insert(1.min(names.len()), (ct.to_string(), false));
@@ -155,18 +162,23 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) -> RibbonOutput<String> {
         Entry::new(CommandRef::with_params("review.trackChanges", json!({"value": true})), tl!("Reviewing — edits become suggestions").to_string())
             .checked(track),
     ];
-    let ends = [
+    let mut ends = vec![
         // The strip lays these out start to end, so Share, the old strip's outermost button, comes last. Comments and
         // Editing are plain (ghost) buttons, as in v0.18.1; Share is a filled accent button.
         StripEnd::command(tl!("Comments").to_string(), IconSpec::svg(IconId::new("comment")), CommandRef::new("view.commentsPane")),
         StripEnd::menu(editing_label.to_string(), IconSpec::svg(IconId::new("wordcraft.pencil")), &modes),
-        StripEnd::command(
-            tl!("Share").to_string(),
-            IconSpec::svg(IconId::new("share")),
-            CommandRef::with_params("ui.backstage", json!({"value": true, "page": "export"})),
-        )
-        .variant(Variant::PRIMARY),
     ];
+    // DoeringCraft: hosted by a page, that page's own buttons save and hand out the file: no Share.
+    if !embedded {
+        ends.push(
+            StripEnd::command(
+                tl!("Share").to_string(),
+                IconSpec::svg(IconId::new("share")),
+                CommandRef::with_params("ui.backstage", json!({"value": true, "page": "export"})),
+            )
+            .variant(Variant::PRIMARY),
+        );
+    }
     // The context menu's body captures these, never `app`, which the row body borrows.
     let qat: Vec<String> = app.session.ribbon.qat().into_iter().map(str::to_string).collect();
     let qat_shown = app.ui.quick_access_toolbar;
@@ -174,7 +186,7 @@ pub fn show(app: &mut WordApp, ui: &mut Ui) -> RibbonOutput<String> {
     let mut collapsed = app.ui.ribbon_collapsed;
     let context_open = std::cell::Cell::new(false);
     let out = Ribbon::new(tl!("Ribbon").to_string(), &tabs, Bind::given(app.ui.tab.clone()))
-        .trailing(&ends)
+        .trailing(ends.as_slice())
         .minimised(Bind::bound(&mut collapsed))
         .context_menu(&mut |ui, request, _| {
             context_open.set(true);
