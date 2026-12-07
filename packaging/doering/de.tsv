@@ -303,3 +303,7 @@
 	{selected} of {chars} characters	{selected} von {chars} Zeichen
 	{selected} of {chars} characters (no spaces)	{selected} von {chars} Zeichen (ohne Leerzeichen)
 	{status} (not compared: {items})	{status} (nicht verglichen: {items})
+	Studio handbook	Studio-Handbuch
+@id	fontPicker.search	Schriftart suchen und auswählen
+@id	fontPicker.loading	Schriftarten werden geladen …
+@id	startScreen.noRecent	Hier erscheinen die Dateien, die Sie öffnen.
